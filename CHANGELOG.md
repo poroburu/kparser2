@@ -4,6 +4,25 @@ All notable changes to kparser2 are documented here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.1.0-rc.5] - candidate
+
+### Changed
+
+- Windows desktop and CLI builds target .NET 10. Install the x64 .NET 10 Desktop Runtime for the app or use the self-contained CLI. The shared libraries retain their net8.0 targets.
+- Offense and other reports use separate weapon and monster skill lookups from LandSandBoat. Known IDs such as Raging Axe now display names. Unknown IDs retain their numeric labels. Private server names may differ.
+- Shout includes Yell. Chat and report filters use familiar KParser labels and preserve saved filter values.
+
+### Fixed
+
+- Reconnecting a quiet packet feed now works without waiting for the next packet. Updated NetMQ and added a local reconnect regression.
+- Damage Graph replay checks use the selected category value and count HP damage only.
+- Offline UI checks save readable screenshots and flag solid-color default views.
+
+### Validation limits
+
+- Target companion is kpacket2 v0.1.0-rc.2 on the same PC. Wire `kpacket.v1` and report schema 2 are unchanged. Live probe and record untested.
+- No new paired KParser comparison or human acceptance. [Report limitations](https://github.com/poroburu/kparser2/issues/4) remain, including chat coverage, fight attribution, partial modes and the 30-second fight timeout. Spell MP is estimated. Message 44 spikes are separate from [absorbed damage](https://github.com/poroburu/kparser2/issues/27). [Filter persistence](https://github.com/poroburu/kparser2/issues/6) and [retail attribution](https://github.com/poroburu/kparser2/issues/7) remain open.
+
 ## [0.1.0-rc.4] - 2026-09-21
 
 ### Added

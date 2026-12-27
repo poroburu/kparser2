@@ -6,8 +6,8 @@ Thank you for helping maintain the packet-native successor to KParser. This guid
 
 | Tool | Purpose |
 |------|---------|
-| [.NET 8 SDK](https://dotnet.microsoft.com/download) | Build and test |
-| Windows 10/11 | WPF host (CLI works on any .NET 8 platform) |
+| [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Build and test the app and CLI. Shared libraries retain their net8.0 targets. |
+| Windows 10/11 | WPF host (CLI works on .NET 10 platforms) |
 | Git | Source control |
 | (Optional) Ashita + kpacket2 | Live capture validation |
 | (Optional) [LandSandBoat/server](https://github.com/LandSandBoat/server) clone | Regenerate `data/*.json` lookups |
@@ -103,6 +103,7 @@ Point scripts at a local LandSandBoat SQL tree (default: `../server/sql/`):
 ```powershell
 dotnet run --project kparser2.Cli/kparser2.Cli.fsproj -- export-items
 dotnet run --project kparser2.Cli/kparser2.Cli.fsproj -- export-actions
+.\scripts\export-skills.ps1
 dotnet run --project kparser2.Cli/kparser2.Cli.fsproj -- export-zones
 ```
 

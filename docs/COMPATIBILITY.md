@@ -1,6 +1,8 @@
 # Compatibility
 
-Paired release tags for the kpacket2 + kparser2 stack:
+The **kparser2 v0.1.0-rc.5** candidate targets **kpacket2 v0.1.0-rc.2** on `kpacket.v1`. Run both on the same PC. The Windows desktop build requires the x64 .NET 10 Desktop Runtime. The Ashita plugin remains x86.
+
+Published pairs
 
 | kparser2 | kpacket2 | Wire protocol |
 |----------|----------|---------------|
@@ -11,10 +13,10 @@ Paired release tags for the kpacket2 + kparser2 stack:
 
 ## Version layers
 
-- **Git tag** (`v0.1.0-rc.4`) — distribution and release notes. kpacket2 has no newer tag; live capture still uses kpacket2 `v0.1.0-rc.1` on the same wire. Ashita 4.3 `/load` needs kpacket2 `da68567` (`expDestroyPlugin`) until that plugin is tagged.
+- **Git tag** — the [kpacket2 rc.1 ZIP](https://github.com/poroburu/kpacket2/releases/tag/v0.1.0-rc.1) was replaced with a build from `d5526ec` for Ashita 4.3. The original rc.1 source tag lacks the required `expDestroyPlugin` export.
 - **Wire protocol** (`v1` in topics and JSON meta) — unchanged for this RC; a breaking topic/meta/port change would require `v2` in kpacket2 first.
-- **Ashita plugin API** (`GetVersion()` = `1.0`) — Ashita convention; unrelated to git semver.
-- **Report schema** (`.kparse2.json` `schema_version` = `1`) — kparser2 export format.
+- **Ashita load line** — both rebuilt rc.1 and rc.2 display `0.10`. Use `kparser2.Cli.exe hello` and check `release_version` for the full version.
+- **Report schema** — [exports use version 2](report-schema.md). Versions 1 and 2 can be imported.
 
 ## Mismatched tags
 

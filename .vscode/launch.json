@@ -5,8 +5,8 @@
       "name": "kparser2 (debug)",
       "type": "coreclr",
       "request": "launch",
-      "program": "${workspaceFolder}/kparser2/bin/Debug/net8.0-windows/kparser2.dll",
-      "cwd": "${workspaceFolder}/kparser2/bin/Debug/net8.0-windows",
+      "program": "${workspaceFolder}/kparser2/bin/Debug/net10.0-windows/kparser2.dll",
+      "cwd": "${workspaceFolder}/kparser2/bin/Debug/net10.0-windows",
       "console": "internalConsole",
       "stopAtEntry": false
     },

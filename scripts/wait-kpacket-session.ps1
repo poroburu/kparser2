@@ -1,5 +1,5 @@
 param(
-    [string]$Cli = (Join-Path $PSScriptRoot "..\kparser2.Cli\bin\Debug\net8.0\kparser2.Cli.exe"),
+    [string]$Cli = (Join-Path $PSScriptRoot "..\kparser2.Cli\bin\Debug\net10.0\kparser2.Cli.exe"),
     [string]$PreviousUuid = "",
     [int]$TimeoutMs = 180000,
     [int]$IntervalMs = 5000

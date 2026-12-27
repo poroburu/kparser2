@@ -21,13 +21,13 @@ Use [Semantic Versioning](https://semver.org/):
 - **MINOR** — new decoders, analytics tabs, fixtures
 - **PATCH** — bug fixes, lookup data updates
 
-Update `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` section before tagging. Git semver is set in [`Directory.Build.props`](../Directory.Build.props). Keep tags aligned with [kpacket2](https://github.com/poroburu/kpacket2) — see [COMPATIBILITY.md](COMPATIBILITY.md).
+Update `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` section before tagging. Git semver is set in [`Directory.Build.props`](../Directory.Build.props). The plugin has its own RC number. Check [COMPATIBILITY.md](COMPATIBILITY.md).
 
 For RC releases use tags like `v0.1.0-rc.1` and pass `--prerelease` to `gh release create`.
 
 ## Pre-release checklist
 
-Run this required block on the commit you will merge. A commit after that run starts the block over. GitHub CI (`Category!=Integration`) does not replace it.
+Run this required block on the commit you will merge. A commit after that run starts the block over. CI runs the full test suite. The five fixture smokes and publish-folder launches still need to run on this commit.
 
 Constructed smokes (`sample`, `combat_basic`) prove the CLI boots. They do not prove a camp.
 
@@ -67,34 +67,18 @@ dotnet run -c Release --project kparser2.Cli/kparser2.Cli.fsproj -- analytics sn
 
 ## Build publish artifacts
 
+From the kparser2 root on Windows with the .NET 10 SDK, run the following commands.
+
 ```powershell
-$ver = "0.1.0-rc.3"
+$ver = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
 $out = "dist/v$ver"
-New-Item -ItemType Directory -Force -Path $out | Out-Null
-
-# Self-contained CLI (portable, no SDK required on target machine)
-dotnet publish kparser2.Cli/kparser2.Cli.fsproj -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -o "$out/kparser2-cli-win-x64"
-
-# Framework-dependent CLI (smaller; requires .NET 8 runtime)
-dotnet publish kparser2.Cli/kparser2.Cli.fsproj -c Release -r win-x64 --self-contained false `
-  -o "$out/kparser2-cli-win-x64-fdd"
-
-# WPF app (framework-dependent; Windows only)
-dotnet publish kparser2/kparser2.csproj -c Release -r win-x64 --self-contained false `
-  -o "$out/kparser2-win-x64"
+.\scripts\publish-windows.ps1
 ```
 
-Launch each of the three publish folders from that directory. Both CLIs with no args print usage. Start the WPF app, then stop it.
+The script checks the bundled fixtures against Git and verifies the lookup files. It creates a desktop ZIP and a self-contained CLI ZIP under `$out`, then prints the staging directory. Start each build **from its own folder**.
 
-Copy `data/` and `fixtures/sessions/` are included via project `None` items in the WPF publish output. For CLI-only zips, copy `data/` manually if lookups are needed at runtime.
-
-Create a zip per artifact:
-
-```powershell
-Compress-Archive -Path "$out/kparser2-win-x64/*" -DestinationPath "$out/kparser2-v$ver-win-x64.zip" -Force
-Compress-Archive -Path "$out/kparser2-cli-win-x64/*" -DestinationPath "$out/kparser2-cli-v$ver-win-x64.zip" -Force
-```
+- `kparser2-cli-win-x64` and `kparser2-cli-win-x64-fdd` — run `.\kparser2.Cli.exe` and check that it prints usage. The second build needs the x64 .NET 10 Runtime.
+- `kparser2-win-x64` — run `.\kparser2.exe --replay fixtures\sessions\bst_camp_multi.ndjson`, check Offense, then close the app. Install the x64 .NET 10 Desktop Runtime first.
 
 ## Tag and GitHub release
 
@@ -120,12 +104,13 @@ git push origin develop
 Create the release (requires [GitHub CLI](https://cli.github.com/)). Tag **kpacket2** before kparser2 when releasing a paired RC:
 
 ```powershell
+$pluginTag = "v0.1.0-rc.2" # Confirm the published companion in COMPATIBILITY.md first.
 gh release create "v$ver" `
   "$out/kparser2-v$ver-win-x64.zip" `
   "$out/kparser2-cli-v$ver-win-x64.zip" `
   --title "kparser2 v$ver" `
   --prerelease `
-  --notes "Requires [kpacket2 v$ver](https://github.com/poroburu/kpacket2/releases/tag/v$ver) for live capture. Wire: kpacket.v1."
+  --notes "Requires [kpacket2 $pluginTag](https://github.com/poroburu/kpacket2/releases/tag/$pluginTag) for live capture. Wire: kpacket.v1."
 ```
 
 Edit the generated release notes on GitHub to keep only the section for `v$ver` if `CHANGELOG.md` contains older entries.
@@ -144,17 +129,17 @@ First-time users: see [README](https://github.com/poroburu/kparser2#background-k
 
 ### Requirements
 - Windows 10/11
-- .NET 8 Runtime (for framework-dependent builds) or use the self-contained CLI zip
+- x64 .NET 10 Desktop Runtime for the Windows app, or use the self-contained CLI ZIP
 - [kpacket2](https://github.com/poroburu/kpacket2) for live capture
 
 ### Quick start
 1. Extract `kparser2-vX.Y.Z-win-x64.zip`
 2. Run `kparser2.exe`
-3. **Session → Open NDJSON…** and pick `fixtures/sessions/sample.ndjson` to try offline
-4. For live play: load kpacket2 in Ashita, then **Session → Use Live Feed**
+3. **Open Capture…** and pick `fixtures/sessions/sample.ndjson` to try offline
+4. For live play: load kpacket2 in Ashita, then **Live**
 
 ### CLI
-`kparser2-cli.exe decode fixtures/sessions/sample.ndjson`
+`kparser2.Cli.exe decode fixtures/sessions/sample.ndjson`
 
 Full changelog: [CHANGELOG.md](https://github.com/poroburu/kparser2/blob/main/CHANGELOG.md)
 ```
