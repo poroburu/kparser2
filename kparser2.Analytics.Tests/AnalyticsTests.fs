@@ -102,6 +102,14 @@ module ReportFormatTests =
         ReportTestHelpers.contains "Total Dmg" text
 
     [<Fact>]
+    [<Trait("Category", "Integration")>]
+    let ``camp offense resolves the weapon skill and preserves its damage`` () =
+        let snap = ReportTestHelpers.replaySnapshot (FixturePaths.bstCampMulti())
+        let text = ReportTestHelpers.reportText "offense" snap
+        Assert.Matches(@"Weaponskill\s+Raging Axe\s+228\b", text)
+        Assert.DoesNotContain("weaponskill-64", text, StringComparison.Ordinal)
+
+    [<Fact>]
     let ``abyssea report is an unsupported legacy stub`` () =
         let snap = ReportTestHelpers.replaySnapshot (FixturePaths.combatAction())
         let text = ReportTestHelpers.reportText "abyssea" snap
