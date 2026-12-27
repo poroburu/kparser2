@@ -1452,6 +1452,28 @@ module FixtureReplayParityTests =
         Assert.Equal(0, AnalyticsQueries.defenseSummary snap MobFilter.defaultFilter |> List.sumBy (fun r -> r.Total))
 
     [<Fact>]
+    let ``command 3 distinguishes a missed Jump from Gale Axe with the same ID`` () =
+        InteractionTestHelpers.resetEntities ()
+        InteractionTestHelpers.registerLocalPlayer 1u "Player"
+        InteractionTestHelpers.registerMob 2u "Target"
+        let store = SessionStore.create ()
+        let ingest value message miss =
+            let data = Fixtures.combatActionPacketEx 1u 2u 3 66u value message miss
+            let evt = InteractionTestHelpers.packetEvent 0x0028us data
+            SessionStore.ingest store evt (DecoderRegistry.decode evt)
+        ingest 0 324 1
+        ingest 100 185 0
+        let snap = SessionStore.snapshot store |> AnalyticsDtoMapping.toSnapshotDto
+        let jump = snap.Interactions |> Seq.find (fun i -> i.MessageId = 324)
+        Assert.Equal("jump", jump.ActionName)
+        Assert.Equal("Ability", jump.Category)
+        Assert.Equal("miss", jump.Success)
+        Assert.Equal(0, jump.Value)
+        let axe = snap.Interactions |> Seq.find (fun i -> i.MessageId = 185)
+        Assert.Equal("Gale Axe", axe.ActionName)
+        Assert.Equal("Weaponskill", axe.Category)
+
+    [<Fact>]
     let ``weapon bash command 3 uses the ability name`` () =
         InteractionTestHelpers.resetEntities ()
         InteractionTestHelpers.registerLocalPlayer 1u "Caster"

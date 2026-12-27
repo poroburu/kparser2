@@ -222,6 +222,8 @@ module MsgBasicCatalog =
     let UsesJobAbility = 100
     // Live 20260921: Weapon Bash finish is command 3, message 110, param = damage.
     let UsesAbilityTakesDamage = 110
+    // JA_MISS_2: Horizon command 3 used ability ID 66 (Jump) on a miss.
+    let JobAbilityMissWithTarget = 324
     // xi.msg.basic MAGIC_ABSORB_*; live stop 20260919_105549 cmd 4 used 329-332 (STR/DEX/VIT/AGI).
     let MagicAbsorbStr = 329
     let MagicAbsorbDex = 330

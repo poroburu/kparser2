@@ -41,6 +41,11 @@ module BattleMessageCatalog =
         else
             InteractionType.Unknown, None, None
 
+    // Command 3 shares IDs between weapon skills and offensive job abilities.
+    let private isJobAbilityFinish commandNo messageId =
+        commandNo = 3
+        && (messageId = MsgBasicCatalog.UsesAbilityTakesDamage || messageId = MsgBasicCatalog.JobAbilityMissWithTarget)
+
     let classifyActionEffect (commandNo: int) (messageId: int) (miss: int) (value: int) =
         if isActionStartCommand commandNo then
             InteractionType.Unknown, None, None
@@ -51,6 +56,8 @@ module BattleMessageCatalog =
         // XiPackets 0x28: command 3 finishes a WS, 11 a monster/pet skill.
         elif commandNo = 1 && messageId = 67 then
             InteractionType.Harm, Some HarmType.Melee, None
+        elif isJobAbilityFinish commandNo messageId then
+            InteractionType.Harm, Some HarmType.Ability, None
         elif commandNo = 3 && messageId = 185 then
             InteractionType.Harm, Some HarmType.Weaponskill, None
         elif commandNo = 11 && messageId = 185 then
@@ -153,7 +160,7 @@ module BattleMessageCatalog =
             | 10 -> "Ability"
             | 12 -> "Ranged"
             | n -> $"cmd-{n}"
-        elif commandNo = 3 && messageId = MsgBasicCatalog.UsesAbilityTakesDamage then
+        elif isJobAbilityFinish commandNo messageId then
             ActionLookup.tryGetName commandArg |> Option.defaultValue $"ability-{commandArg}"
         elif commandNo = 3 then
             ActionLookup.tryWeaponSkillName commandArg |> Option.defaultValue $"weaponskill-{commandArg}"
