@@ -3,6 +3,8 @@ namespace kparser2.Analytics.Tests
 open System
 open System.IO
 open System.Threading.Channels
+open NetMQ
+open NetMQ.Sockets
 open Xunit
 open kparser2.Core
 open kparser2.Ingest
@@ -51,6 +53,38 @@ module private LiveBoundary =
         List.rev result
 
 module LiveBoundaryTests =
+    [<Fact>]
+    [<Trait("Category", "Integration")>]
+    let ``live subscriber reconnects on a quiet feed and receives three-frame packets`` () =
+        let sample = Path.Combine(AppContext.BaseDirectory, "fixtures", "sessions", "sample.ndjson")
+        let topic, meta, payload = Ndjson.readAll sample |> Seq.head
+        use publisher = new XPublisherSocket()
+        let port = publisher.BindRandomPort("tcp://127.0.0.1")
+        use source = new LivePacketSource($"tcp://127.0.0.1:{port}")
+        let packets = (source :> IPacketSource).Packets
+
+        let checkSubscription () =
+            // XPUB can send an unsubscribe for the old connection before the new subscription.
+            let mutable subscription = Array.empty<byte>
+            let receive () =
+                Assert.True(publisher.TryReceiveFrameBytes(TimeSpan.FromSeconds(5.0), &subscription),
+                            "Timed out waiting for a loopback subscription")
+            receive ()
+            if subscription = [| 0uy |] then receive ()
+            Assert.Equal<byte>([| 1uy |], subscription)
+            publisher.SendMoreFrame(topic).SendMoreFrame(meta).SendFrame(payload)
+            use timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5.0))
+            let received = packets.ReadAsync(timeout.Token).AsTask().GetAwaiter().GetResult()
+            Assert.Equal(topic, received.Topic)
+            Assert.Equal(0x0017us, received.PacketId)
+            Assert.Equal("fixture", received.SessionUuid)
+            Assert.Equal<byte>(payload, received.Data)
+
+        checkSubscription ()
+        source.Reconnect()
+        checkSubscription ()
+        Assert.Equal(1, source.Diagnostics.Reconnects)
+
     [<Fact>]
     let ``hello exposes the relay message boundary`` () =
         let response =
