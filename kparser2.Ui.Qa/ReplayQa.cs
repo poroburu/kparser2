@@ -236,9 +236,15 @@ internal sealed partial class ReplayQa
         await Check("compact");
         _window.Width = 1200; _window.Height = 800;
         var modes = Find<ComboBox>(control, "chat-mode")!;
-        foreach (var mode in snapshot.ChatMessages.Select(c => c.Mode).Distinct())
+        // Exercise the selectable channels, including empty filters. Yell is
+        // displayed under Shout and Standard is not a selectable channel.
+        if (!modes.Items.Contains("Shout") || modes.Items.Contains("Yell") || modes.Items.Contains("Standard"))
+            throw new InvalidOperationException("Unexpected chat channel list.");
+        foreach (var mode in modes.Items.Cast<string>().Where(m => m != "All").ToArray())
         {
             modes.SelectedItem = mode;
+            if (!Equals(modes.SelectedItem, mode))
+                throw new InvalidOperationException($"Chat channel {mode} was not selected.");
             await Check("mode-" + modes.SelectedIndex, mode);
         }
         modes.SelectedItem = "All";
@@ -303,9 +309,20 @@ internal sealed partial class ReplayQa
         File.WriteAllText(Path.Combine(_output, name + ".actual.txt"), actual);
         File.WriteAllText(Path.Combine(_output, name + ".expected.txt"), expected);
         var image = new RenderTargetBitmap((int)Math.Ceiling(_window.ActualWidth), (int)Math.Ceiling(_window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
-        // Include the host background; a transparent PNG makes black report text
-        // disappear in dark screenshot viewers even though the live host is white.
-        image.Render(_window);
+        // The host stays at zero opacity for unattended runs. Render its content
+        // directly on white so that the host's opacity cannot hide the report.
+        var background = new DrawingVisual();
+        using (var drawing = background.RenderOpen())
+            drawing.DrawRectangle(Brushes.White, null, new Rect(0, 0, image.Width, image.Height));
+        image.Render(background);
+        image.Render((Visual)_window.Content);
+        if (scenario == "default")
+        {
+            var pixels = new int[image.PixelWidth * image.PixelHeight];
+            image.CopyPixels(pixels, image.PixelWidth * sizeof(int), 0);
+            if (pixels.All(pixel => pixel == pixels[0]))
+                throw new InvalidOperationException($"Blank replay screenshot for {surface}.");
+        }
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(image));
         using (var file = File.Create(Path.Combine(_output, name + ".png"))) encoder.Save(file);

@@ -49,11 +49,6 @@ module private FixturePaths =
     let combatJa () = find "combat_ja.ndjson"
 
 module private ReplayHelpers =
-    let waitForReplay (session: IAnalyticsSession) =
-        match session with
-        | :? PacketSession as ps -> ps.WaitForReplayComplete()
-        | _ -> ()
-
     let ingestFixture path =
         EntityRegistry.reset()
         Ndjson.tryPlayerName path |> Option.iter EntityRegistry.registerLocalPlayerName
@@ -100,6 +95,14 @@ module ReportFormatTests =
         let text = ReportTestHelpers.reportText "offense" snap
         ReportTestHelpers.contains "Damage Summary" text
         ReportTestHelpers.contains "Total Dmg" text
+
+    [<Fact>]
+    [<Trait("Category", "Integration")>]
+    let ``camp offense resolves the weapon skill and preserves its damage`` () =
+        let snap = ReportTestHelpers.replaySnapshot (FixturePaths.bstCampMulti())
+        let text = ReportTestHelpers.reportText "offense" snap
+        Assert.Matches(@"Weaponskill\s+Raging Axe\s+228\b", text)
+        Assert.DoesNotContain("weaponskill-64", text, StringComparison.Ordinal)
 
     [<Fact>]
     let ``abyssea report is an unsupported legacy stub`` () =
@@ -563,7 +566,7 @@ module CombatValidationTests =
 
     [<Fact>]
     [<Trait("Category", "Integration")>]
-    let ``bst camp multi validates at least three battles`` () =
+    let ``bst camp multi validates two battles`` () =
         let snap = ReplayHelpers.ingestFixture (FixturePaths.bstCampMulti())
         Assert.True(snap.Battles.Length >= 2)
 
@@ -1148,14 +1151,6 @@ module AnalyticsTests =
         Assert.Contains(snap.ChatMessages, fun c -> c.Mode = "Say" && c.Speaker = "Poroburu" && c.Message = "hello")
         Assert.Contains(snap.ChatMessages, fun c -> c.Mode = "Tell" && c.Speaker = "Poroburu")
 
-    [<Fact(Skip = "PacketSession async replay is covered by kparser2.cli analytics snapshot")>]
-    [<Trait("Category", "Integration")>]
-    let ``PacketSession replays combat_action to completion`` () =
-        use session = PacketSessionFactory.fromReplayDefault(FixturePaths.combatAction()) :> IAnalyticsSession
-        ReplayHelpers.waitForReplay session
-        let snap = session.GetSnapshot()
-        Assert.True(snap.Interactions.Count >= 2)
-
 [<Collection("EntityRegistry")>]
 module FixtureReplayParityTests =
     [<Fact>]
@@ -1433,6 +1428,50 @@ module FixtureReplayParityTests =
         let addEffect = ReportTestHelpers.reportText "add-effect" (AnalyticsDtoMapping.toSnapshotDto snap)
         Assert.DoesNotContain("18", addEffect, StringComparison.Ordinal)
         Assert.DoesNotContain("136", addEffect, StringComparison.Ordinal)
+
+    // Constructed packets using the command, skill, message and effect IDs
+    // observed together in the Horizon BST recording. No player data required.
+    [<Theory>]
+    [<InlineData(339, "Hi-Freq Field", 148)>]
+    [<InlineData(343, "Spoil", 136)>]
+    let ``monster enfeebles keep their names and status IDs out of HP damage``
+        (skill: int, name: string, effect: int) =
+        InteractionTestHelpers.resetEntities ()
+        InteractionTestHelpers.registerLocalPlayer 1u "Target"
+        InteractionTestHelpers.registerMob 2u "Beetle"
+        let store = SessionStore.create ()
+        let data = Fixtures.combatActionPacketEx 2u 1u 11 (uint32 skill) effect 242 0
+        let evt = InteractionTestHelpers.packetEvent 0x0028us data
+        SessionStore.ingest store evt (DecoderRegistry.decode evt)
+        let snap = SessionStore.snapshot store
+        let row = Assert.Single (AnalyticsDtoMapping.toSnapshotDto snap).Interactions
+        Assert.Equal(name, row.ActionName)
+        Assert.Equal("Enfeeble", row.Category)
+        Assert.Equal(effect, row.Value)
+        Assert.False(row.IsHpDamage)
+        Assert.Equal(0, AnalyticsQueries.defenseSummary snap MobFilter.defaultFilter |> List.sumBy (fun r -> r.Total))
+
+    [<Fact>]
+    let ``command 3 distinguishes a missed Jump from Gale Axe with the same ID`` () =
+        InteractionTestHelpers.resetEntities ()
+        InteractionTestHelpers.registerLocalPlayer 1u "Player"
+        InteractionTestHelpers.registerMob 2u "Target"
+        let store = SessionStore.create ()
+        let ingest value message miss =
+            let data = Fixtures.combatActionPacketEx 1u 2u 3 66u value message miss
+            let evt = InteractionTestHelpers.packetEvent 0x0028us data
+            SessionStore.ingest store evt (DecoderRegistry.decode evt)
+        ingest 0 324 1
+        ingest 100 185 0
+        let snap = SessionStore.snapshot store |> AnalyticsDtoMapping.toSnapshotDto
+        let jump = snap.Interactions |> Seq.find (fun i -> i.MessageId = 324)
+        Assert.Equal("jump", jump.ActionName)
+        Assert.Equal("Ability", jump.Category)
+        Assert.Equal("miss", jump.Success)
+        Assert.Equal(0, jump.Value)
+        let axe = snap.Interactions |> Seq.find (fun i -> i.MessageId = 185)
+        Assert.Equal("Gale Axe", axe.ActionName)
+        Assert.Equal("Weaponskill", axe.Category)
 
     [<Fact>]
     let ``weapon bash command 3 uses the ability name`` () =

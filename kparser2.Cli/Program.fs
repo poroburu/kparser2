@@ -308,7 +308,7 @@ let private runProbe () =
             s.pub_send_errors
             s.packets_filtered
 
-    use source = LivePacketSource("tcp://localhost:5555") :> IPacketSource
+    use source = new LivePacketSource("tcp://localhost:5555") :> IPacketSource
     printfn "listening on tcp://localhost:5555 for 5s..."
     Thread.Sleep(5000)
 
@@ -357,7 +357,7 @@ let private runWatch (durationMs: int) (intervalMs: int) (analytics: bool) =
 
         0
     else
-        use source = LivePacketSource("tcp://localhost:5555") :> IPacketSource
+        use source = new LivePacketSource("tcp://localhost:5555") :> IPacketSource
         let live = source :?> LivePacketSource
         let deadline = DateTime.UtcNow.AddMilliseconds(float durationMs)
         let mutable lastPublished = 0L
@@ -421,7 +421,7 @@ let private runRecord
     (checkpointMs: int)
     (requestedBoundary: PacketBoundary option) =
     ConnectionProbe.tryBootstrapLocalPlayerName ()
-    use source = LivePacketSource("tcp://localhost:5555") :> IPacketSource
+    use source = new LivePacketSource("tcp://localhost:5555") :> IPacketSource
     use writer = new StreamWriter(output)
     writer.AutoFlush <- true
 

@@ -125,7 +125,6 @@ public sealed partial class DamageGraphViewModel : ObservableObject, IDisposable
                     series = new LineSeries<double>
                     {
                         Name = player.Key,
-                        GeometrySize = 0,
                         LineSmoothness = 0,
                         Stroke = new SolidColorPaint(ColorFor(player.Key), 2),
                         GeometryStroke = new SolidColorPaint(ColorFor(player.Key), 2),
@@ -138,6 +137,9 @@ public sealed partial class DamageGraphViewModel : ObservableObject, IDisposable
 
                 if (!_lastValuesByPlayer.TryGetValue(player.Key, out var previous) || !previous.SequenceEqual(values))
                 {
+                    // A single interval has no line segment. Show its marker until
+                    // another interval arrives or a filter restores a longer series.
+                    series.GeometrySize = values.Length == 1 ? 9 : 0;
                     series.Values = values;
                     _lastValuesByPlayer[player.Key] = values;
                 }

@@ -40,6 +40,8 @@
 
   <ItemGroup>
     <None Include="..\data\actions.json" Link="data\actions.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\data\weapon_skills.json" Link="data\weapon_skills.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\data\mob_skills.json" Link="data\mob_skills.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\data\spells.json" Link="data\spells.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

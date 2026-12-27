@@ -59,6 +59,11 @@ module ChatEchoTests =
 
     [<Fact>]
     let ``action namespaces cannot resolve to unrelated abilities`` () =
+        Assert.Equal("Raging Axe", BattleMessageCatalog.actionName 3 64 185)
+        Assert.Equal("warding circle", BattleMessageCatalog.actionName 13 64 110)
+        Assert.Equal("Foot Kick", BattleMessageCatalog.actionName 11 257 185)
+        Assert.Equal("weaponskill-257", BattleMessageCatalog.actionName 3 257 185)
+        Assert.Equal("monster-skill-2499", BattleMessageCatalog.actionName 11 2499 185)
         Assert.Equal("Rampage", BattleMessageCatalog.actionName 3 69 185)
         Assert.Equal("Lamb Chop", BattleMessageCatalog.actionName 11 3857 185)
         Assert.Equal("weaponskill-9999", BattleMessageCatalog.actionName 3 9999 185)

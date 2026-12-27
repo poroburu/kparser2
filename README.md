@@ -4,6 +4,15 @@ Packet-native parser and analytics tool for *Final Fantasy XI*, targeting Horizo
 
 Live capture uses the [kpacket2](https://github.com/poroburu/kpacket2) Ashita v4 plugin. Offline development uses NDJSON session fixtures and PacketViewer log import — no game client required.
 
+## Try the RC5 candidate on Windows
+
+1. Install the latest **x64 .NET 10 Desktop Runtime** from [Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.16 or later). Extract the desktop ZIP to a new folder. Keep its data and fixtures beside the executable.
+2. Start `kparser2.exe`. It waits for a live feed by default. To try a saved fight without the game, choose **Open Capture…** and select `fixtures\sessions\bst_camp_multi.ndjson`. Open **Offense** and select **Weaponskills** to find Raging Axe.
+3. For live play, close the game and copy both DLLs from the **x86** kpacket2 RC2 ZIP to the Ashita `plugins` folder. Start the game, type `/load kpacket`, then choose **Live** in the parser on the same PC.
+4. Use **Export Report…** to save a report and **Open Report…** to reopen it. Captures and reports may contain player names and chat. Review them before sharing.
+
+The separate self-contained CLI ZIP runs without an installed .NET runtime. From its extracted directory, run `.\kparser2.Cli.exe report offense fixtures\sessions\bst_camp_multi.ndjson`.
+
 ## Background: KParser and why kparser2 exists
 
 ### What KParser was
@@ -35,7 +44,7 @@ kparser2:  kpacket2 → raw packets → opcode decoders → analytics model → 
 | Capture | [kpacket2](https://github.com/poroburu/kpacket2) Ashita plugin publishes world packets on ZMQ (`tcp://localhost:5555`) |
 | Decode | F# opcode modules (0x17 chat, 0x28 action, 0x29 battle message, 0xD2/D3 loot, …) aligned with [XiPackets](https://github.com/atom0s/XiPackets) and [LandSandBoat](https://github.com/LandSandBoat/server) |
 | Storage | NDJSON session files (replayable, diffable, CI-friendly) and `.kparse2.json` report export |
-| UI | .NET 8 WPF host + headless CLI for agents and regression |
+| UI | .NET 10 WPF host and headless CLI |
 | Validation | Golden fixtures, unit tests, PacketViewer import, [VieweD](https://github.com/ZeromusXYZ/VieweD) field oracles |
 
 **Not supported:** legacy KParser `.sdf` databases, Lua kpacket on port 6666, per-build RAM offsets, or Abyssea analytics. Abyssea remains only as an unsupported legacy stub and will be implemented if HorizonXI adds that content to its server.
@@ -64,7 +73,7 @@ Run with no arguments for the full command list.
 
 ## Requirements
 
-- **.NET 8 SDK**
+- **.NET 10 SDK** for source builds
 - **Windows** (WPF host; CLI libraries run cross-platform)
 - **Live capture:** [kpacket2](https://github.com/poroburu/kpacket2) built and loaded in Ashita (`/load kpacket`)
 
@@ -77,7 +86,7 @@ Run with no arguments for the full command list.
 
 ### Compatibility
 
-Current RC: **kparser2 v0.1.0-rc.3** with **kpacket2 v0.1.0-rc.1** on wire **`kpacket.v1`**. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+See [compatibility](docs/COMPATIBILITY.md) for the candidate and published parser/plugin pairs.
 
 ## Quick start
 
@@ -87,12 +96,12 @@ dotnet build kparser2.sln
 dotnet test kparser2.sln
 ```
 
-### WPF (offline replay by default)
+### WPF (live by default)
 ```powershell
 dotnet run --project kparser2/kparser2.csproj
 ```
 
-Use **Session → Open NDJSON…** for a fixture, **Session → Use Live Feed** for kpacket2, or **Session → Import PacketViewer…** for a `.log` capture.
+Use **Open Capture…** for a fixture, **Live** for kpacket2, or **Import PacketViewer…** for a `.log` capture.
 
 ### Verify without the game
 ```powershell

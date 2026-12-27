@@ -20,8 +20,6 @@ type ZmqSubscriber(subEndpoint: string) =
     let channel = Channel.CreateUnbounded<PacketEvent>()
     let cts = new CancellationTokenSource()
     let reconnectSignal = new AutoResetEvent(false)
-    let socketLock = obj()
-    let mutable activeSocket: SubscriberSocket option = None
     let mutable packetsReceived = 0
     let mutable rawFramesReceived = 0
     let mutable parseErrors = 0
@@ -29,18 +27,6 @@ type ZmqSubscriber(subEndpoint: string) =
     let mutable lastError = ""
     let mutable connected = false
     let mutable lastSessionUuid = ""
-
-    let disposeActiveSocket () =
-        lock socketLock (fun () ->
-            match activeSocket with
-            | Some socket ->
-                activeSocket <- None
-
-                try
-                    socket.Dispose()
-                with _ ->
-                    ()
-            | None -> ())
 
     let handleMessage (msg: NetMQMessage) =
         rawFramesReceived <- rawFramesReceived + 1
@@ -69,21 +55,21 @@ type ZmqSubscriber(subEndpoint: string) =
 
     let runSocket () =
         use socket = new SubscriberSocket()
-        lock socketLock (fun () -> activeSocket <- Some socket)
-
         socket.Options.ReceiveHighWatermark <- 5000
         socket.Subscribe("") |> ignore
         socket.Connect(subEndpoint)
 
-        // ZMQ slow-joiner: allow PUB to be ready before first recv.
-        Thread.Sleep(500)
+        // Keep the socket on its owning thread. An idle feed must still service
+        // stop and reconnect requests without waiting for another game packet.
+        let pollInterval = TimeSpan.FromMilliseconds(100.0)
+        let mutable msg = new NetMQMessage()
         connected <- true
 
         try
             while not cts.IsCancellationRequested && reconnectSignal.WaitOne(0) = false do
                 try
-                    let msg = socket.ReceiveMultipartMessage()
-                    handleMessage msg
+                    if socket.TryReceiveMultipartMessage(pollInterval, &msg) then
+                        handleMessage msg
                 with
                 | :? TerminatingException -> ()
                 | :? ObjectDisposedException -> ()
@@ -92,9 +78,6 @@ type ZmqSubscriber(subEndpoint: string) =
                     lastError <- ex.Message
         finally
             connected <- false
-            lock socketLock (fun () ->
-                if activeSocket = Some socket then
-                    activeSocket <- None)
 
     let worker =
         Thread(
@@ -107,8 +90,7 @@ type ZmqSubscriber(subEndpoint: string) =
                             ()
                         else
                             reconnects <- reconnects + 1
-                            reconnectSignal.Reset() |> ignore
-                            Thread.Sleep(250)
+                            cts.Token.WaitHandle.WaitOne(250) |> ignore
                 finally
                     channel.Writer.TryComplete() |> ignore
         )
@@ -130,16 +112,9 @@ type ZmqSubscriber(subEndpoint: string) =
 
     member _.Reconnect() =
         reconnectSignal.Set() |> ignore
-        disposeActiveSocket()
 
     member _.Stop() =
-        reconnectSignal.Set() |> ignore
         cts.Cancel()
-        disposeActiveSocket()
-        channel.Writer.TryComplete() |> ignore
-
-        if worker.IsAlive then
-            worker.Join(TimeSpan.FromSeconds(2)) |> ignore
-
-        cts.Dispose()
-        reconnectSignal.Dispose()
+        if worker.Join(TimeSpan.FromSeconds(2.0)) then
+            cts.Dispose()
+            reconnectSignal.Dispose()

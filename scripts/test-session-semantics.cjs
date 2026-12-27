@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {counted,compare}=require('./session-semantics.cjs');
+const {counted,compare,provenance}=require('./session-semantics.cjs');
 const {trailingPartial,selectAnchors}=require('./run-session-parity.cjs');
 
 test('UI execution failure preserves completed state evidence and cannot report success',t=>{
@@ -17,7 +17,6 @@ test('UI execution failure preserves completed state evidence and cannot report 
 
 test('provenance joins interleaved rows once without consuming intervening messages',t=>{
  const fs=require('fs'),os=require('os'),path=require('path');
- const {provenance}=require('./session-semantics.cjs');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'trace-test-'));t.after(()=>fs.rmSync(dir,{recursive:true}));
  const packets=path.join(dir,'packets'),chat=path.join(dir,'chat'),header='00,'.repeat(21);
  fs.writeFileSync(packets,'');
@@ -32,6 +31,22 @@ test('provenance joins interleaved rows once without consuming intervening messa
  assert.deepEqual(result.messages[1].chat_lines,[2]);assert.deepEqual(result.messages[2].chat_lines,[4]);
  assert.equal(result.messages[3],undefined);assert.deepEqual(result.messages[4].chat_lines,[5,6]);
  assert.equal(result.messages[5],undefined);
+});
+test('trace auto-translate brackets and addon arrows without relaxing chat equality',t=>{
+ const fs=require('fs'),os=require('os'),path=require('path');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'display-test-'));t.after(()=>fs.rmSync(dir,{recursive:true}));
+ const packets=path.join(dir,'packets'),chat=path.join(dir,'chat'),header='00,'.repeat(21);
+ fs.writeFileSync(packets,'');
+ fs.writeFileSync(chat,['\x7f\xfcAlice\x7f\xfb: \xef\x27Hello!\xef\x28','\x1e\x02(\x81\xab) Test\x1e\x01']
+   .map(row=>header+'[13:34:28] '+row).join('\n'));
+ const v1={messages:['Alice: Hello!','Alice: [Hello!]','(↓) Test'].map(text=>({text})),
+    parity:{chat:[{speaker:'Alice',mode:'Yell',message:'[Hello!]'}]}};
+ const trace=provenance(v1,packets,chat,{start_utc:'2026-12-27T18:34:23Z',local_utc_offset_minutes:-300});
+ assert.equal(trace.messages[0],undefined);
+ assert.deepEqual(trace.messages[1],{chat_lines:[1],timestamp_ms:Date.parse('2026-12-27T18:34:28Z')});
+ assert.deepEqual(trace.messages[2].chat_lines,[2]);
+ const compared=compare(v1,{ChatMessages:[{Direction:'incoming',Speaker:'Alice',Mode:'Yell',Message:'Hello!'}]},trace);
+ assert.equal(compared.chat.status,'mismatch');
 });
 test('anchors reject repeated signatures and duplicate source packets',()=>{
  const row=(amount,id)=>({attribution:'complete',left:{actor:'Alice',target:'Mob',kind:'damage',amount,outcome:'hit',source:{chat_lines:[amount]}},right:{source:{packet_line:amount,packet_id:id}}});

@@ -3,6 +3,8 @@ namespace kparser2.Analytics.Tests
 open System
 open System.IO
 open System.Threading.Channels
+open NetMQ
+open NetMQ.Sockets
 open Xunit
 open kparser2.Core
 open kparser2.Ingest
@@ -51,6 +53,38 @@ module private LiveBoundary =
         List.rev result
 
 module LiveBoundaryTests =
+    [<Fact>]
+    [<Trait("Category", "Integration")>]
+    let ``live subscriber reconnects on a quiet feed and receives three-frame packets`` () =
+        let sample = Path.Combine(AppContext.BaseDirectory, "fixtures", "sessions", "sample.ndjson")
+        let topic, meta, payload = Ndjson.readAll sample |> Seq.head
+        use publisher = new XPublisherSocket()
+        let port = publisher.BindRandomPort("tcp://127.0.0.1")
+        use source = new LivePacketSource($"tcp://127.0.0.1:{port}")
+        let packets = (source :> IPacketSource).Packets
+
+        let checkSubscription () =
+            // XPUB can send an unsubscribe for the old connection before the new subscription.
+            let mutable subscription = Array.empty<byte>
+            let receive () =
+                Assert.True(publisher.TryReceiveFrameBytes(TimeSpan.FromSeconds(5.0), &subscription),
+                            "Timed out waiting for a loopback subscription")
+            receive ()
+            if subscription = [| 0uy |] then receive ()
+            Assert.Equal<byte>([| 1uy |], subscription)
+            publisher.SendMoreFrame(topic).SendMoreFrame(meta).SendFrame(payload)
+            use timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5.0))
+            let received = packets.ReadAsync(timeout.Token).AsTask().GetAwaiter().GetResult()
+            Assert.Equal(topic, received.Topic)
+            Assert.Equal(0x0017us, received.PacketId)
+            Assert.Equal("fixture", received.SessionUuid)
+            Assert.Equal<byte>(payload, received.Data)
+
+        checkSubscription ()
+        source.Reconnect()
+        checkSubscription ()
+        Assert.Equal(1, source.Diagnostics.Reconnects)
+
     [<Fact>]
     let ``hello exposes the relay message boundary`` () =
         let response =
@@ -119,6 +153,43 @@ module LiveBoundaryTests =
             Assert.Equal< uint64 list >([ 41UL; 42UL ], events |> List.map (fun evt -> evt.MessageId))
         finally
             (source :> IDisposable).Dispose()
+
+    [<Fact>]
+    let ``journal recovers once across a zone handoff and stops at real logout`` () =
+        let path = Path.GetTempFileName()
+        let handoff id state =
+            { LiveBoundary.eventFor id with
+                PacketId = 0x000Bus
+                Data = [| 0x0Buy; 0x0Euy; 0uy; 0uy; state |] }
+        let capture resume cursor events =
+            use source =
+                new DesktopPacketSource(new TestPacketSource(events), path, resume, "session-a",
+                                        cursor, true, "exact", "exact", "")
+            let rows = LiveBoundary.readAll (source :> IPacketSource).Packets
+            Assert.Empty(source.Error)
+            rows |> List.map (fun row -> row.MessageId), source.RecoveredPackets, source.Ended
+        try
+            let first, recovered, ended = capture false 40UL [LiveBoundary.eventFor 41UL; handoff 42UL 2uy]
+            Assert.Equal<uint64 list>([41UL; 42UL], first)
+            Assert.Equal(0L, recovered)
+            Assert.False(ended)
+            let rows, recovered, ended =
+                capture true 42UL
+                    [ LiveBoundary.eventFor 42UL
+                      { LiveBoundary.eventFor 43UL with SessionUuid = "session-b" }
+                      LiveBoundary.eventFor 44UL
+                      handoff 45UL 1uy
+                      LiveBoundary.eventFor 46UL ]
+            Assert.Equal<uint64 list>([41UL; 42UL; 44UL; 45UL], rows)
+            Assert.Equal(2L, recovered)
+            Assert.True(ended)
+            let saved =
+                Ndjson.readAll path
+                |> Seq.map (fun (_, meta, _) -> (PacketMeta.parseString meta).message_id)
+                |> Seq.toList
+            Assert.Equal<uint64 option list>(List.map Some rows, saved)
+        finally
+            File.Delete(path)
 
     [<Fact>]
     let ``capture header preserves boundary quality and reason`` () =

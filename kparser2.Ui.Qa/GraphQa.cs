@@ -27,12 +27,12 @@ internal sealed partial class ReplayQa
             var actors = input.Combatants.Where(c => c.Kind is "Player" or "Pet" or "Fellow").Select(c => c.Id).ToHashSet();
             var selectedPlayer = (string)player.SelectedItem;
             var selectedEnemy = (string)enemy.SelectedItem;
-            var selectedCategory = (string)category.SelectedItem;
+            var selectedCategory = (string)category.SelectedValue;
             var qualifyingBattles = input.Battles.Where(b =>
                 (selectedEnemy == "All" || b.EnemyName == selectedEnemy) && (zeroXp.IsChecked != true || b.ExperiencePoints > 0))
                 .Select(b => b.Id).ToHashSet();
             var rows = input.Interactions.Where(i =>
-                i.InteractionType == "Harm" && i.HarmType != "Enfeeble" && (actors.Contains(i.ActorId) || i.IsLocalPlayerActor) &&
+                i.IsHpDamage && (actors.Contains(i.ActorId) || i.IsLocalPlayerActor) &&
                 (selectedPlayer == "All" || i.ActorName == selectedPlayer) &&
                 (selectedCategory == "All" || i.Category.Replace(" Crit", "") == selectedCategory) &&
                 ((selectedEnemy == "All" && zeroXp.IsChecked != true) || (i.BattleId is int id && qualifyingBattles.Contains(id))))
@@ -49,10 +49,11 @@ internal sealed partial class ReplayQa
             var legendMatches = series.All(s => s.Stroke is SolidColorPaint stroke &&
                 s.GeometryStroke is SolidColorPaint marker && s.GeometryFill is SolidColorPaint fill &&
                 stroke.Color == marker.Color && stroke.Color == fill.Color);
-            var expected = JsonSerializer.Serialize(new GraphResult(expectedTotals, true, true, rows.Length == 0, true), Json);
+            var singlePointsVisible = labels.Length != 1 || series.All(s => s.GeometrySize > 0);
+            var expected = JsonSerializer.Serialize(new GraphResult(expectedTotals, true, true, rows.Length == 0, true, true), Json);
             var actual = JsonSerializer.Serialize(new GraphResult(actualTotals,
                 values.All(v => v.All(n => n >= 0) && (cumulative.IsChecked != true || v.Zip(v.Skip(1), (a,b) => b >= a).All(x => x))),
-                values.All(v => v.Length == labels.Length), labels.Length == 0, legendMatches), Json);
+                values.All(v => v.Length == labels.Length), labels.Length == 0, legendMatches, singlePointsVisible), Json);
             // Let the chart's drawing scheduler consume the bound series before saving
             // its viewport. Numerical success never substitutes for screenshot review.
             control.UpdateLayout();
@@ -62,7 +63,7 @@ internal sealed partial class ReplayQa
                 new { player = selectedPlayer, enemy = selectedEnemy, category = selectedCategory, interval = interval.SelectedItem, cumulative = cumulative.IsChecked, exclude_zero_xp = zeroXp.IsChecked },
                 rows.Length == 0 ? "empty-or-partial" : "populated", timer.ElapsedMilliseconds, actual == expected && chart.ActualWidth > 0 && chart.ActualHeight > 0);
         }
-        player.SelectedItem = "All"; enemy.SelectedItem = "All"; category.SelectedItem = "All";
+        player.SelectedItem = "All"; enemy.SelectedItem = "All"; category.SelectedValue = "All";
         interval.SelectedItem = 10; cumulative.IsChecked = false; zeroXp.IsChecked = false;
         await Check("default");
         _window.Width = 760; _window.Height = 480;
@@ -70,9 +71,14 @@ internal sealed partial class ReplayQa
         _window.Width = 1200; _window.Height = 800;
         if (player.Items.Count > 1) { player.SelectedIndex = 1; await Check("player-filter"); player.SelectedItem = "All"; }
         if (enemy.Items.Count > 1) { enemy.SelectedIndex = 1; await Check("enemy-filter"); enemy.SelectedItem = "All"; }
-        foreach (var value in new[] { "Melee", "Spell", "Weaponskill" })
-        { category.SelectedItem = value; await Check("category-" + value); }
-        category.SelectedItem = "All";
+        foreach (var value in new[] { "Melee", "Ranged", "Spell", "Weaponskill", "Ability", "Skillchain" })
+        {
+            category.SelectedValue = value;
+            await Check("category-" + value);
+            if (!Equals(category.SelectedValue, value))
+                throw new InvalidOperationException($"Graph category {value} was not selected.");
+        }
+        category.SelectedValue = "All";
         foreach (var value in new[] { 1, 30, 60 }) { interval.SelectedItem = value; await Check("interval-" + value); }
         cumulative.IsChecked = true;
         await Check("cumulative");
@@ -86,5 +92,5 @@ internal sealed partial class ReplayQa
     }
 
     private sealed record Total(string Player, double Damage);
-    private sealed record GraphResult(Total[] Totals, bool NonnegativeAndMonotonic, bool AxisMatchesSeries, bool AxesEmpty, bool LegendMatchesLines);
+    private sealed record GraphResult(Total[] Totals, bool NonnegativeAndMonotonic, bool AxisMatchesSeries, bool AxesEmpty, bool LegendMatchesLines, bool SinglePointsVisible);
 }

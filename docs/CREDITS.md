@@ -38,7 +38,9 @@ Generated JSON under `data/` comes from **LandSandBoat** SQL (GPL-3.0):
 | File | SQL source |
 |------|------------|
 | `data/items.json` | `item_basic.sql` |
-| `data/actions.json` | `skills.sql` / action tables (see `scripts/export-actions.ps1`) |
+| `data/actions.json` | `abilities.sql` and command labels |
+| `data/weapon_skills.json` and `data/mob_skills.json` | [`weapon_skills.sql`](https://github.com/LandSandBoat/server/blob/0d441fd091307dab0af8af71c270f58cefbd217f/sql/weapon_skills.sql) and [`mob_skills.sql`](https://github.com/LandSandBoat/server/blob/0d441fd091307dab0af8af71c270f58cefbd217f/sql/mob_skills.sql) at `0d441fd` |
+| `data/spells.json` | `spell_list.sql` |
 | `data/zones.json` | `zone_settings.sql` |
 
 | | |
@@ -52,6 +54,8 @@ Regenerate after updating your local `server` SQL checkout:
 ```powershell
 dotnet run --project kparser2.Cli/kparser2.Cli.fsproj -- export-items
 dotnet run --project kparser2.Cli/kparser2.Cli.fsproj -- export-actions
+.\scripts\export-skills.ps1
+dotnet run --project kparser2.Cli/kparser2.Cli.fsproj -- export-spells
 dotnet run --project kparser2.Cli/kparser2.Cli.fsproj -- export-zones
 ```
 
