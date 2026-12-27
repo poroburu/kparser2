@@ -236,9 +236,15 @@ internal sealed partial class ReplayQa
         await Check("compact");
         _window.Width = 1200; _window.Height = 800;
         var modes = Find<ComboBox>(control, "chat-mode")!;
-        foreach (var mode in snapshot.ChatMessages.Select(c => c.Mode).Distinct())
+        // Exercise the selectable channels, including empty filters. Yell is
+        // displayed under Shout and Standard is not a selectable channel.
+        if (!modes.Items.Contains("Shout") || modes.Items.Contains("Yell") || modes.Items.Contains("Standard"))
+            throw new InvalidOperationException("Unexpected chat channel list.");
+        foreach (var mode in modes.Items.Cast<string>().Where(m => m != "All").ToArray())
         {
             modes.SelectedItem = mode;
+            if (!Equals(modes.SelectedItem, mode))
+                throw new InvalidOperationException($"Chat channel {mode} was not selected.");
             await Check("mode-" + modes.SelectedIndex, mode);
         }
         modes.SelectedItem = "All";

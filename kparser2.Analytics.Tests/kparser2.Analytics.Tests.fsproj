@@ -26,6 +26,7 @@
     <Compile Include="AnalyticsTests.fs" />
     <Compile Include="ChatEchoTests.fs" />
     <Compile Include="LiveBoundaryTests.fs" />
+    <Compile Include="ReplayRegressionTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

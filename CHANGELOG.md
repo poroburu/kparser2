@@ -18,11 +18,12 @@ All notable changes to kparser2 are documented here. The format follows [Keep a 
 - Updated Microsoft.Bcl.Cryptography for .NET 8 consumers to address [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg).
 - Damage Graph shows a marker when all matching damage falls in one interval. Replay checks exercise each category and count HP damage only.
 - Offline UI checks save readable screenshots and flag solid-color default views.
+- Offline tests replay every bundled session and compare the full snapshot after saving and reopening its report. Windows CI exercises BST combat and chat filters in the desktop controls. Saved-session comparisons trace auto-translate brackets and addon arrows back to the original lines while keeping chat equality strict.
 
 ### Validation limits
 
-- Target companion is kpacket2 v0.1.0-rc.2 on the same PC. Wire `kpacket.v1` and report schema 2 are unchanged. Live probe and record untested.
-- No new paired KParser comparison or human acceptance. [Report limitations](https://github.com/poroburu/kparser2/issues/4) remain, including chat coverage, fight attribution, partial modes and the 30-second fight timeout. Spell MP is estimated. Message 44 spikes are separate from [absorbed damage](https://github.com/poroburu/kparser2/issues/27). [Filter persistence](https://github.com/poroburu/kparser2/issues/6) and [retail attribution](https://github.com/poroburu/kparser2/issues/7) remain open.
+- Target companion is kpacket2 v0.1.0-rc.2 on the same PC. Wire `kpacket.v1` and report schema 2 are unchanged. The live HorizonXI probe, recording and zone changes used RC5 build `643e1a8` with the installed RC1 plugin. RC2 in-game capture remains untested.
+- Paired KParser replay showed differences in chat, fight attribution and offense. Human acceptance is still pending. [Report limitations](https://github.com/poroburu/kparser2/issues/4) include partial modes and the 30-second fight timeout. Spell MP is estimated. Message 44 spikes are separate from [absorbed damage](https://github.com/poroburu/kparser2/issues/27). [Filter persistence](https://github.com/poroburu/kparser2/issues/6) and [retail attribution](https://github.com/poroburu/kparser2/issues/7) remain open.
 
 ## [0.1.0-rc.4] - 2026-09-21
 

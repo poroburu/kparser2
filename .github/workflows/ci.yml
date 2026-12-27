@@ -18,3 +18,30 @@ jobs:
         run: dotnet build kparser2.sln -c Release
       - name: Test including integration fixtures and loopback
         run: dotnet test kparser2.sln -c Release --no-build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check saved-session alignment, event matching and UI evidence
+        run: |
+          node --test scripts/test-align-oracle-window.cjs scripts/test-oracle-dataset.cjs scripts/test-session-semantics.cjs scripts/test-ui-oracle.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($suite in 'parity-comparator','report-comparator','parity-evidence','ui-evidence') {
+            powershell -NoProfile -File "./scripts/test-$suite.ps1"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Replay BST combat and Horizon chat in the Windows controls
+        run: |
+          dotnet build kparser2.Ui.Qa/kparser2.Ui.Qa.csproj --artifacts-path artifacts/ui-qa-build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($fixture in 'bst_camp_multi','chat_yell_live') {
+            $capture = "fixtures/sessions/$fixture.ndjson"
+            $output = Join-Path $env:RUNNER_TEMP $fixture
+            ./scripts/test-ui-replay.ps1 -NoBuild -CapturePath $capture -OutputDir $output
+            ./scripts/validate-session-ui.ps1 -Manifest "$output/ui-run.json" -Capture $capture
+            $run = Get-Content "$output/ui-run.json" -Raw | ConvertFrom-Json
+            if ($run.status -ne 'passed' -or $run.failure_count -ne 0) { throw "Replay failed for $fixture" }
+            "### $fixture ($($run.case_count) checks)" >> $env:GITHUB_STEP_SUMMARY
+            $run.default_content.psobject.Properties | Group-Object Value | ForEach-Object {
+              "- $($_.Name) views — $($_.Group.Name -join ', ')" >> $env:GITHUB_STEP_SUMMARY
+            }
+          }

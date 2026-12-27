@@ -144,7 +144,7 @@ dotnet test C:\Users\porob\git\kdev\kparser2\kparser2.Analytics.Tests\kparser2.A
 powershell -File C:\Users\porob\git\kdev\kparser2\scripts\generate-fixtures.ps1
 ```
 
-**Test reliability:** Analytics tests use synchronous `ReplayHelpers.ingestFixture` (not `PacketSessionFactory.fromReplayDefault`) so replay does not spawn background threads or block on `WaitForReplayComplete`. `PacketSession` replay is validated via `kparser2.cli analytics snapshot` (unit test skipped — xUnit sync-over-async deadlock). `xunit.runner.json` disables parallelization to avoid `EntityRegistry` races.
+**Test reliability** — Use synchronous `ReplayHelpers.ingestFixture` for focused analytics tests. `ReplayRegressionTests` runs the real `PacketSession` on a worker with a timeout to keep blocking waits off xUnit's synchronization context. Add a reviewed baseline for each new bundled session. `xunit.runner.json` disables parallelization to avoid `EntityRegistry` races.
 
 Parity matrix rows are named after kparser test methods (`TestPlayerHitMob`, `FailSelfBuff`, `region_enfeeble`, etc.). Mark a row done when Tier 1–3 tests pass for that scenario.
 

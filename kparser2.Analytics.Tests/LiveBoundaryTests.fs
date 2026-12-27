@@ -155,6 +155,43 @@ module LiveBoundaryTests =
             (source :> IDisposable).Dispose()
 
     [<Fact>]
+    let ``journal recovers once across a zone handoff and stops at real logout`` () =
+        let path = Path.GetTempFileName()
+        let handoff id state =
+            { LiveBoundary.eventFor id with
+                PacketId = 0x000Bus
+                Data = [| 0x0Buy; 0x0Euy; 0uy; 0uy; state |] }
+        let capture resume cursor events =
+            use source =
+                new DesktopPacketSource(new TestPacketSource(events), path, resume, "session-a",
+                                        cursor, true, "exact", "exact", "")
+            let rows = LiveBoundary.readAll (source :> IPacketSource).Packets
+            Assert.Empty(source.Error)
+            rows |> List.map (fun row -> row.MessageId), source.RecoveredPackets, source.Ended
+        try
+            let first, recovered, ended = capture false 40UL [LiveBoundary.eventFor 41UL; handoff 42UL 2uy]
+            Assert.Equal<uint64 list>([41UL; 42UL], first)
+            Assert.Equal(0L, recovered)
+            Assert.False(ended)
+            let rows, recovered, ended =
+                capture true 42UL
+                    [ LiveBoundary.eventFor 42UL
+                      { LiveBoundary.eventFor 43UL with SessionUuid = "session-b" }
+                      LiveBoundary.eventFor 44UL
+                      handoff 45UL 1uy
+                      LiveBoundary.eventFor 46UL ]
+            Assert.Equal<uint64 list>([41UL; 42UL; 44UL; 45UL], rows)
+            Assert.Equal(2L, recovered)
+            Assert.True(ended)
+            let saved =
+                Ndjson.readAll path
+                |> Seq.map (fun (_, meta, _) -> (PacketMeta.parseString meta).message_id)
+                |> Seq.toList
+            Assert.Equal<uint64 option list>(List.map Some rows, saved)
+        finally
+            File.Delete(path)
+
+    [<Fact>]
     let ``capture header preserves boundary quality and reason`` () =
         let path = Path.GetTempFileName()
 

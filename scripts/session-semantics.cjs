@@ -16,9 +16,12 @@ function provenance(v1,packetPath,chatPath,alignment) {
  const day=new Date(Date.parse(alignment.start_utc)+offset).toISOString().slice(0,10);
  // Provenance lookup only: mirror legacy display controls without altering chat comparison.
  const compact=s=>s.replace(/[\x1e\x1f]./g,'').replace(/\x7f[1\xfb\xfc]/g,'').replace(/\x81\xa8/g,'→').replace(/\x81@/g,' ').replace(/\s/g,'');
+ // Only raw ChatLines carry Shift-JIS display bytes. KParser converts these
+ // before parsing. Keep literal brackets and arrows in the compared messages.
+ const display=s=>s.replace(/\xef\x27/g,'[').replace(/\xef\x28/g,']').replace(/\x81\xab/g,'↓');
  const rows=fs.readFileSync(chatPath,'utf8').split(/\r?\n/).map((line,index)=>{
   const m=/^(?:[^,]*,){21}\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/.exec(line);
-  return m?{line:index+1,time:Date.parse(day+'T'+m[1]+'Z')-offset,text:compact(m[2])}:null;
+  return m?{line:index+1,time:Date.parse(day+'T'+m[1]+'Z')-offset,text:compact(display(m[2]))}:null;
  }).filter(Boolean);
  const messages={},used=new Set();
  (v1.messages??[]).forEach((m,index)=>{
