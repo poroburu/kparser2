@@ -49,10 +49,11 @@ internal sealed partial class ReplayQa
             var legendMatches = series.All(s => s.Stroke is SolidColorPaint stroke &&
                 s.GeometryStroke is SolidColorPaint marker && s.GeometryFill is SolidColorPaint fill &&
                 stroke.Color == marker.Color && stroke.Color == fill.Color);
-            var expected = JsonSerializer.Serialize(new GraphResult(expectedTotals, true, true, rows.Length == 0, true), Json);
+            var singlePointsVisible = labels.Length != 1 || series.All(s => s.GeometrySize > 0);
+            var expected = JsonSerializer.Serialize(new GraphResult(expectedTotals, true, true, rows.Length == 0, true, true), Json);
             var actual = JsonSerializer.Serialize(new GraphResult(actualTotals,
                 values.All(v => v.All(n => n >= 0) && (cumulative.IsChecked != true || v.Zip(v.Skip(1), (a,b) => b >= a).All(x => x))),
-                values.All(v => v.Length == labels.Length), labels.Length == 0, legendMatches), Json);
+                values.All(v => v.Length == labels.Length), labels.Length == 0, legendMatches, singlePointsVisible), Json);
             // Let the chart's drawing scheduler consume the bound series before saving
             // its viewport. Numerical success never substitutes for screenshot review.
             control.UpdateLayout();
@@ -91,5 +92,5 @@ internal sealed partial class ReplayQa
     }
 
     private sealed record Total(string Player, double Damage);
-    private sealed record GraphResult(Total[] Totals, bool NonnegativeAndMonotonic, bool AxisMatchesSeries, bool AxesEmpty, bool LegendMatchesLines);
+    private sealed record GraphResult(Total[] Totals, bool NonnegativeAndMonotonic, bool AxisMatchesSeries, bool AxesEmpty, bool LegendMatchesLines, bool SinglePointsVisible);
 }
