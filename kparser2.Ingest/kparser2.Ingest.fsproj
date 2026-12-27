@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <PackageReference Include="NetMQ" Version="4.0.4.5" />
+    <!-- NetMQ's XML dependency selects 10.0.13 on net8.0 (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Update="FSharp.Core" Version="8.0.400" />
   </ItemGroup>
 

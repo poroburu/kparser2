@@ -6,7 +6,7 @@ Live capture uses the [kpacket2](https://github.com/poroburu/kpacket2) Ashita v4
 
 ## Try the RC5 candidate on Windows
 
-1. Install the **x64 .NET 10 Desktop Runtime** from [Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0). Extract the desktop ZIP to a new folder. Keep its data and fixtures beside the executable.
+1. Install the latest **x64 .NET 10 Desktop Runtime** from [Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.16 or later). Extract the desktop ZIP to a new folder. Keep its data and fixtures beside the executable.
 2. Start `kparser2.exe`. It waits for a live feed by default. To try a saved fight without the game, choose **Open Capture…** and select `fixtures\sessions\bst_camp_multi.ndjson`. Open **Offense** and select **Weaponskills** to find Raging Axe.
 3. For live play, close the game and copy both DLLs from the **x86** kpacket2 RC2 ZIP to the Ashita `plugins` folder. Start the game, type `/load kpacket`, then choose **Live** in the parser on the same PC.
 4. Use **Export Report…** to save a report and **Open Report…** to reopen it. Captures and reports may contain player names and chat. Review them before sharing.

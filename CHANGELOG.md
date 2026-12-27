@@ -15,6 +15,7 @@ All notable changes to kparser2 are documented here. The format follows [Keep a 
 ### Fixed
 
 - Reconnecting a quiet packet feed now works without waiting for the next packet. Updated NetMQ and added a local reconnect regression.
+- Updated Microsoft.Bcl.Cryptography for .NET 8 consumers to address [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg).
 - Damage Graph shows a marker when all matching damage falls in one interval. Replay checks exercise each category and count HP damage only.
 - Offline UI checks save readable screenshots and flag solid-color default views.
 
